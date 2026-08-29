@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lộ trình JS × n8n — Progress Tracker</title>
+  <style>
+    :root {
+      --bg: #0f1412;
+      --bg-2: #171e1b;
+      --card: #1c2622;
+      --line: #2a3a33;
+      --text: #e8f0ea;
+      --muted: #8aa394;
+      --accent: #3dff9a;
+      --accent-2: #b8ff4a;
+      --warn: #ffb020;
+      --red: #ff6b6b;
+      --blue: #7ad3ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #163226 0%, transparent 50%),
+        radial-gradient(900px 400px at 100% 0%, #1a2a20 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 28px 18px 80px; }
+    header { margin-bottom: 22px; }
+    .eyebrow {
+      color: var(--accent);
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    h1 { font-size: 28px; margin: 6px 0 8px; letter-spacing: -0.03em; }
+    .sub { color: var(--muted); max-width: 62ch; }
+    .stats {
+      display: grid;
+      grid-template-columns: 1.4fr .8fr .8fr;
+      gap: 12px;
+      margin: 20px 0 18px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .stat label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .stat b { font-size: 26px; font-variant-numeric: tabular-nums; }
+    .bar {
+      height: 10px; background: #101714; border-radius: 99px; overflow: hidden;
+      border: 1px solid var(--line); margin-top: 10px;
+    }
+    .bar > i {
+      display: block; height: 100%; width: 0;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width .25s ease;
+    }
+    .toolbar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    button, .chip {
+      background: #13201a;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { border-color: var(--accent); }
+    button.ghost { opacity: .85; }
+    .formula {
+      background: #101814;
+      border: 1px dashed #335544;
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #cfe7d6;
+      font-size: 14px;
+      margin-bottom: 18px;
+    }
+    .week {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .week-h {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 16px; cursor: pointer; user-select: none;
+    }
+    .week-h h2 { font-size: 17px; }
+    .week-h small { color: var(--muted); display: block; font-weight: 400; }
+    .badge {
+      font-size: 12px; padding: 4px 8px; border-radius: 99px;
+      background: #102018; border: 1px solid var(--line); color: var(--accent);
+      white-space: nowrap;
+    }
+    .tasks { padding: 0 8px 12px; display: none; }
+    .week.open .tasks { display: block; }
+    .task {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 10px;
+      padding: 10px 8px;
+      border-top: 1px solid #24332c;
+      align-items: start;
+    }
+    .task input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; }
+    .task.done .title { text-decoration: line-through; color: #7f9a88; }
+    .title { font-weight: 600; font-size: 14.5px; }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    code, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+    }
+    pre {
+      background: #0c1210;
+      border: 1px solid #2a3a33;
+      border-radius: 10px;
+      padding: 10px 12px;
+      overflow: auto;
+      color: #d4f5df;
+      margin-top: 8px;
+      font-size: 12.5px;
+    }
+    .skip, .notes {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 8px;
+    }
+    .skip h3, .notes h3 { margin-bottom: 8px; font-size: 16px; }
+    .skip ul { padding-left: 18px; color: var(--muted); }
+    textarea {
+      width: 100%; min-height: 110px; resize: vertical;
+      background: #101814; color: var(--text);
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+      font-family: inherit;
+    }
+    footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
+    @media (max-width: 700px) {
+      .stats { grid-template-columns: 1fr; }
+      h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">JS cho n8n · 4 tuần</div>
+      <h1>Tracker học JavaScript ứng dụng automation</h1>
+      <p class="sub">Không học làm website. Tập trung JSON, expression <span class="mono">{{ }}</span>, và Code node. Tick việc đã làm — tiến độ lưu ngay trên trình duyệt.</p>
+    </header>
+
+    <section class="stats">
+      <div class="stat">
+        <label>Tiến độ tổng</label>
+        <b id="pct">0%</b>
+        <div class="bar"><i id="bar"></i></div>
+      </div>
+      <div class="stat">
+        <label>Đã xong</label>
+        <b id="doneCount">0 / 0</b>
+      </div>
+      <div class="stat">
+        <label>Tuần hiện tại gợi ý</label>
+        <b id="currentWeek">1</b>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <button type="button" id="expandAll">Mở hết tuần</button>
+      <button type="button" id="collapseAll">Thu gọn</button>
+      <button type="button" class="ghost" id="reset">Reset tiến độ</button>
+    </div>
+
+    <p class="formula"><b>Công thức nhớ:</b> JSON đọc được → expression lấy đúng field → <span class="mono">map/filter</span> trong Code node → luôn <span class="mono">return [{ json }]</span>.</p>
+
+    <div id="weeks"></div>
+
+    <section class="skip">
+      <h3>Chưa cần học (nếu mục tiêu là n8n)</h3>
+      <ul>
+        <li>HTML/CSS, DOM, <span class="mono">getElementById</span>, đèn giao thông, <span class="mono">onClick</span></li>
+        <li>React / Next / class / prototype / OOP <span class="mono">this</span></li>
+        <li>Leetcode, npm, bundler</li>
+      </ul>
+    </section>
+
+    <section class="notes">
+      <h3>Nhật ký / workflow đang làm</h3>
+      <p class="hint" style="margin-bottom:8px">Viết workflow bạn muốn build (Telegram, Sheet, webhook…). Lưu tự động.</p>
+      <textarea id="journal" placeholder="Ví dụ: Webhook form → Code lọc lead → Telegram + Google Sheet"></textarea>
+    </section>
+
+    <footer>Mở file này bằng trình duyệt. Dữ liệu lưu localStorage máy bạn, không gửi đi đâu. 30–45 phút/ngày trong n8n hiệu quả hơn xem tutorial.</footer>
+  </div>
+
+  <script>
+    const WEEKS = [
+      {
+        id: "w1",
+        title: "Tuần 1 — JSON + Expression",
+        goal: "Đọc được OUTPUT n8n và lấy đúng 1 field bằng {{ }}",
+        tasks: [
+          {
+            id: "w1-1",
+            title: "Phân biệt object {} và array []",
+            hint: "Object = 1 món có tên field. Array = danh sách. n8n gần như luôn bọc data trong [{ json: {...} }]."
+          },
+          {
+            id: "w1-2",
+            title: "Tạo workflow Manual Trigger → Edit Fields (Set)",
+            hint: "Gõ tay 1 object mẫu: name, email, city. Bấm Execute và nhìn panel OUTPUT bên phải."
+          },
+          {
+            id: "w1-3",
+            title: "Viết expression lấy field",
+            hint: "Trong Set/node sau, dùng {{ $json.name }} và {{ $json.email }}."
+          },
+          {
+            id: "w1-4",
+            title: "Lấy field lồng nhau",
+            hint: "Thử {{ $json.user.email }} và {{ $json['user']['email'] }}. Webhook thường nằm ở $json.body."
+          },
+          {
+            id: "w1-5",
+            title: "Lấy phần tử array",
+            hint: "{{ $json.tags[0] }}. Biết index bắt đầu từ 0."
+          },
+          {
+            id: "w1-6",
+            title: "Học $json vs $input.first().json",
+            hint: "Expression hay dùng $json. Code node All Items thì đi qua $input.all() rồi .json."
+          },
+          {
+            id: "w1-7",
+            title: "Ngày giờ cơ bản trong expression",
+            hint: "{{ $now.toFormat('yyyy-MM-dd') }} — đủ cho report/Telegram."
+          }
+        ]
+      },
+      {
+        id: "w2",
+        title: "Tuần 2 — Điều kiện + chuỗi",
+        goal: "If/Switch + chuẩn hóa text, check rỗng, so sánh số",
+        tasks: [
+          {
+            id: "w2-1",
+            title: "Nhớ = gán, === so sánh",
+            hint: "Trong JS và n8n, so sánh dùng ===. Đừng viết if (x = 1)."
+          },
+          {
+            id: "w2-2",
+            title: "Node If: chia luồng true/false",
+            hint: "Ví dụ: $json.amount > 0 hoặc $json.email không rỗng."
+          },
+          {
+            id: "w2-3",
+            title: "Node Switch: nhiều nhánh",
+            hint: "status = new / paid / failed. Mỗi nhánh một hành động."
+          },
+          {
+            id: "w2-4",
+            title: "Chuỗi: toLowerCase, trim, includes, split, replace",
+            hint: "{{ $json.email.toLowerCase().trim() }} — chuẩn hóa email trước khi ghi Sheet."
+          },
+          {
+            id: "w2-5",
+            title: "Đổi kiểu: Number() và kiểm tra rỗng",
+            hint: "Number('12.5'), !$json.email, ($json.email || '').length."
+          },
+          {
+            id: "w2-6",
+            title: "Optional chaining khi field có thể thiếu",
+            hint: "{{ $json.user?.email }} tránh workflow chết vì undefined."
+          },
+          {
+            id: "w2-7",
+            title: "Bài tập: form → If email hợp lệ → Set 'ok' / 'thiếu email'",
+            hint: "Điều kiện đơn giản: includes('@')."
+          }
+        ]
+      },
+      {
+        id: "w3",
+        title: "Tuần 3 — Array trong Code node",
+        goal: "map / filter / find + return đúng format n8n",
+        tasks: [
+          {
+            id: "w3-1",
+            title: "Thuộc lòng format trả về",
+            hint: "return [{ json: { ... } }]; Không return 'ok' hay một object trần.",
+            code: "return [\\n  { json: { name: 'Long', hours: 11 } }\\n];"
+          },
+          {
+            id: "w3-2",
+            title: "Phân biệt 2 mode Code node",
+            hint: "All Items = $input.all() (ưu tiên). Each Item = $json từng dòng."
+          },
+          {
+            id: "w3-3",
+            title: "console.log / return $input.all() để soi data",
+            hint: "Luôn nhìn cấu trúc trước khi viết map."
+          },
+          {
+            id: "w3-4",
+            title: "map: giữ name + email, bỏ field thừa",
+            code: "return $input.all().map(item => ({\\n  json: {\\n    name: item.json.name,\\n    email: item.json.email?.toLowerCase()\\n  }\\n}));"
+          },
+          {
+            id: "w3-5",
+            title: "filter: chỉ giữ item thỏa điều kiện",
+            hint: "Ví dụ active === true hoặc amount >= 100."
+          },
+          {
+            id: "w3-6",
+            title: "find: lấy 1 phần tử",
+            hint: "items.find(i => i.json.id === 'abc')"
+          },
+          {
+            id: "w3-7",
+            title: "reduce: cộng tổng / đếm",
+            hint: "Tổng amount của mọi item, return 1 item { total, count }."
+          },
+          {
+            id: "w3-8",
+            title: "JSON.parse / JSON.stringify",
+            hint: "Khi field là chuỗi JSON từ webhook/Sheet."
+          }
+        ]
+      },
+      {
+        id: "w4",
+        title: "Tuần 4 — Workflow ra sản phẩm",
+        goal: "Một bài end-to-end: nhận data → Code → gửi đi",
+        tasks: [
+          {
+            id: "w4-1",
+            title: "Webhook (hoặc form) nhận JSON",
+            hint: "Nhớ data thường ở $json.body. Đây là lỗi số 1."
+          },
+          {
+            id: "w4-2",
+            title: "Code: lọc + chuẩn hóa payload",
+            hint: "trim, lowercase email, bỏ record thiếu field bắt buộc."
+          },
+          {
+            id: "w4-3",
+            title: "Gửi kết quả ra Telegram hoặc Google Sheet",
+            hint: "Expression map từng cột Sheet = {{ $json.name }}."
+          },
+          {
+            id: "w4-4",
+            title: "Thêm If trước khi gửi (tránh spam / data rác)",
+            hint: "Chỉ gửi khi filter còn ít nhất 1 item."
+          },
+          {
+            id: "w4-5",
+            title: "Dùng node có sẵn trước khi Code",
+            hint: "Set, If, Split Out, Aggregate, Edit Fields. Code chỉ khi node không làm được."
+          },
+          {
+            id: "w4-6",
+            title: "Viết lại cùng bài theo 2 cách: toàn node vs có Code",
+            hint: "Để biết khi nào expression đủ, khi nào cần Code."
+          },
+          {
+            id: "w4-7",
+            title: "Hoàn tất 1 workflow dùng được thật",
+            hint: "Ví dụ: lead form → Sheet + Telegram. Chạy thử 3 payload khác nhau."
+          }
+        ]
+      }
+    ];
+
+    const KEY = "n8n-js-progress-v1";
+    const JOURNAL_KEY = "n8n-js-journal-v1";
+
+    const $weeks = document.getElementById("weeks");
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
+      catch { return {}; }
+    }
+    function saveState(state) {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    }
+
+    function allTaskIds() {
+      return WEEKS.flatMap(w => w.tasks.map(t => t.id));
+    }
+
+    function render() {
+      const state = loadState();
+      $weeks.innerHTML = WEEKS.map((week, idx) => {
+        const total = week.tasks.length;
+        const done = week.tasks.filter(t => state[t.id]).length;
+        const open = done < total || idx === 0;
+        return `
+          <article class="week ${open ? "open" : ""}" data-week="${week.id}">
+            <div class="week-h">
+              <div>
+                <h2>${week.title}</h2>
+                <small>${week.goal}</small>
+              </div>
+              <span class="badge">${done}/${total}</span>
+            </div>
+            <div class="tasks">
+              ${week.tasks.map(t => `
+                <label class="task ${state[t.id] ? "done" : ""}">
+                  <input type="checkbox" data-id="${t.id}" ${state[t.id] ? "checked" : ""} />
+                  <div>
+                    <div class="title">${t.title}</div>
+                    ${t.hint ? `<div class="hint">${t.hint}</div>` : ""}
+                    ${t.code ? `<pre>${t.code.replace(/\\n/g, "\n")}</pre>` : ""}
+                  </div>
+                </label>
+              `).join("")}
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      $weeks.querySelectorAll(".week-h").forEach(el => {
+        el.addEventListener("click", () => el.parentElement.classList.toggle("open"));
+      });
+      $weeks.querySelectorAll("input[type=checkbox]").forEach(el => {
+        el.addEventListener("change", () => {
+          const s = loadState();
+          s[el.dataset.id] = el.checked;
+          saveState(s);
+          render();
+        });
+      });
+      updateStats(state);
+    }
+
+    function updateStats(state) {
+      const ids = allTaskIds();
+      const done = ids.filter(id => state[id]).length;
+      const pct = ids.length ? Math.round(done / ids.length * 100) : 0;
+      document.getElementById("pct").textContent = pct + "%";
+      document.getElementById("bar").style.width = pct + "%";
+      document.getElementById("doneCount").textContent = done + " / " + ids.length;
+
+      let weekNum = 1;
+      for (let i = 0; i < WEEKS.length; i++) {
+        const w = WEEKS[i];
+        const complete = w.tasks.every(t => state[t.id]);
+        weekNum = i + 1;
+        if (!complete) break;
+        if (i === WEEKS.length - 1) weekNum = 4;
+      }
+      document.getElementById("currentWeek").textContent = weekNum;
+    }
+
+    document.getElementById("expandAll").onclick = () => {
+      document.querySelectorAll(".week").forEach(w => w.classList.add("open"));
+    };
+    document.getElementById("collapseAll").onclick = () => {
+      document.querySelectorAll(".week").forEach(w => w.classList.remove("open"));
+    };
+    document.getElementById("reset").onclick = () => {
+      if (confirm("Xóa toàn bộ tick tiến độ?")) {
+        localStorage.removeItem(KEY);
+        render();
+      }
+    };
+
+    const journal = document.getElementById("journal");
+    journal.value = localStorage.getItem(JOURNAL_KEY) || "";
+    journal.addEventListener("input", () => localStorage.setItem(JOURNAL_KEY, journal.value));
+
+    render();
+  </script>
+</body>
+</html>
